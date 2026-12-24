@@ -314,6 +314,74 @@ def dead_zone(y_true, y_pred, n_bins=12, tol=0.10, mask=None):
     return out
 
 
+def edge_crossing(y_true, y_pred, lo, mask=None, ref_below=-3.0,
+                  rise_dec=0.30, bin_dec=0.20, min_bin_n=10):
+    """Where the prediction starts climbing out of the near-surface plateau.
+
+    REVISION ROUND 1, R1-A (docs/R1_PREREG.md) -- the LOCKED primary
+    statistic.  `dead_zone` walks a flat prefix under a fixed tolerance on
+    12-24 bins, so its edge can only move in steps of 0.24-0.48 decades and
+    truncates on bin noise at finer binning.  R1-A asks how the edge SCALES
+    with training-set size, which needs a continuous number.  The rule:
+
+      1. c = mean prediction over rows with true y < ref_below (default
+         log10 of 1 m in km).
+      2. Bin rows by true y into bin_dec-wide bins starting at `lo`; drop
+         bins holding fewer than min_bin_n rows.
+      3. The edge is the true y at which the bin-mean prediction first
+         reaches c + rise_dec, linearly interpolated between bin centres.
+
+    `lo` is REQUIRED, not defaulted to y.min(): the bin grid must be the same
+    in every arm, and the minimum of a measured subset moves with the
+    subset.  Pass log10(FLOOR_KM).
+
+    Flags, both reported rather than raised so a bad fit is visible in the
+    scorecard instead of aborting the run:
+      void      -- no bin reaches c + rise_dec, or the first bin already does
+                   (there is no plateau to climb out of).
+      not_flat  -- the bins below ref_below vary by more than rise_dec, so c
+                   is not the level of a plateau and the edge is not
+                   interpretable.
+
+    All quantities in log10 km.  `mask` selects rows by LABEL only.
+    """
+    y = np.asarray(y_true, dtype=float).reshape(-1)
+    p = np.asarray(y_pred, dtype=float).reshape(-1)
+    if y.shape != p.shape:
+        raise ValueError(f"shape mismatch {y.shape} vs {p.shape}")
+    y, p = _apply_mask(y, p, mask)
+    ref = y < ref_below
+    if not ref.any():
+        raise ValueError(f"no rows with true y below ref_below={ref_below}")
+    c = float(p[ref].mean())
+
+    edges = np.arange(lo, y.max() + bin_dec, bin_dec)
+    idx = np.digitize(y, edges) - 1
+    ctr, mb = [], []
+    for b in range(len(edges) - 1):
+        m = idx == b
+        if m.sum() >= min_bin_n:
+            ctr.append(0.5 * (edges[b] + edges[b + 1]))
+            mb.append(float(p[m].mean()))
+    ctr, mb = np.array(ctr), np.array(mb)
+
+    below = ctr < ref_below
+    flat_ptp = float(np.ptp(mb[below])) if below.any() else float('nan')
+    out = dict(c_log10_km=c, c_m=float(10 ** c * 1e3), rise_dec=float(rise_dec),
+               bin_dec=float(bin_dec), n_bins=int(len(ctr)),
+               flat_ptp=flat_ptp,
+               not_flat=bool(np.isfinite(flat_ptp) and flat_ptp > rise_dec),
+               void=True, edge_log10_km=float('nan'), edge_m=float('nan'))
+
+    hit = np.flatnonzero(mb >= c + rise_dec)
+    if hit.size == 0 or hit[0] == 0:
+        return out
+    j = int(hit[0])
+    e = float(np.interp(c + rise_dec, [mb[j - 1], mb[j]], [ctr[j - 1], ctr[j]]))
+    out.update(void=False, edge_log10_km=e, edge_m=float(10 ** e * 1e3))
+    return out
+
+
 def format_table(rows, cols=None, float_fmt='{:>10.4f}'):
     """Plain-text table for notebook output.  No dependency on pandas."""
     if not rows:

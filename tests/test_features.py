@@ -10,7 +10,8 @@ import constants as C                            # noqa: E402
 from features import (jacobi_constant, assert_no_leakage, build_features,
                       Standardizer, MU_EARTH_MOON, FEATURE_ALLOWLIST,
                       assert_feature_set, assert_sheet_energy,
-                      FEATURE_SET_W11, FEATURE_SET_W15)
+                      FEATURE_SET_W11, FEATURE_SET_W15,
+                      libration_relative_x, LIBRATION_X)
 
 # L2 halo #29 -- the project's target orbit, C recorded as 3.060334.
 HALO29 = np.array(C.HALO29_STATE)
@@ -267,6 +268,58 @@ def test_standardizer_survives_a_constant_energy_column():
                                 [0, 1], include_family=False)
     Z = Standardizer(mask).fit_transform(X)
     assert np.isfinite(Z).all()
+
+
+
+# ---------------------------------------------------------------------------
+# Revision Round 1, R1-B: libration points and libration-relative x
+# ---------------------------------------------------------------------------
+
+def _dOmega_dx(x, mu=MU_EARTH_MOON):
+    r1, r2 = abs(x + mu), abs(x - 1 + mu)
+    return x - (1 - mu) * (x + mu) / r1 ** 3 - mu * (x - 1 + mu) / r2 ** 3
+
+
+def test_libration_points_solve_the_equilibrium_equation():
+    for xL in (C.X_L1, C.X_L2):
+        assert abs(_dOmega_dx(xL)) < 1e-13, xL
+    mu = MU_EARTH_MOON
+    assert -mu < C.X_L1 < 1 - mu < C.X_L2            # Earth < L1 < Moon < L2
+
+
+def test_libration_points_are_the_only_roots_nearby():
+    """A neighbour one part in 1e9 away is NOT a root -- guards against a
+    constant that is merely close."""
+    for xL in (C.X_L1, C.X_L2):
+        assert abs(_dOmega_dx(xL * (1 + 1e-9))) > 1e-9
+
+
+def test_libration_relative_x_shifts_x_by_own_family_only():
+    rng = np.random.default_rng(4)
+    s = rng.normal(size=(6, 6))
+    fam = np.array(['L1', 'L2', 'L1', 'L2', 'L2', 'L1'])
+    out = libration_relative_x(s, fam)
+    assert np.allclose(out[fam == 'L1', 0], s[fam == 'L1', 0] - C.X_L1, atol=0)
+    assert np.allclose(out[fam == 'L2', 0], s[fam == 'L2', 0] - C.X_L2, atol=0)
+    assert np.array_equal(out[:, 1:], s[:, 1:])
+    assert LIBRATION_X == {'L1': C.X_L1, 'L2': C.X_L2}
+
+
+def test_libration_relative_x_does_not_modify_its_input():
+    s = np.ones((2, 6)); before = s.copy()
+    libration_relative_x(s, ['L1', 'L2'])
+    assert np.array_equal(s, before)
+
+
+def test_libration_relative_x_rejects_bad_input():
+    for args in ((np.ones((2, 6)), ['L1', 'L3']),           # unknown label
+                 (np.ones((2, 5)), ['L1', 'L2']),           # wrong width
+                 (np.ones((3, 6)), ['L1', 'L2'])):          # length mismatch
+        try:
+            libration_relative_x(*args)
+        except ValueError:
+            continue
+        raise AssertionError(f"no ValueError for {args[1]}")
 
 
 if __name__ == '__main__':

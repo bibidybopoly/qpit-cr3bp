@@ -1,0 +1,142 @@
+{
+ "T1_orig_seed0": [
+  {
+   "val_r2": 0.0008194325887295184,
+   "is_mean_predictor": true,
+   "hit_max_epochs": false,
+   "early_stopped": true,
+   "epochs_run": 19,
+   "best_epoch": 13,
+   "best_val_loss": 1.0081980228424072,
+   "config": {
+    "hidden": [
+     256,
+     256,
+     256
+    ],
+    "activation": "silu",
+    "dropout": 0.0,
+    "lr": 0.002,
+    "weight_decay": 1e-05,
+    "batch_size": 256,
+    "max_epochs": 30,
+    "min_epochs": 1,
+    "patience": 5,
+    "min_delta": 1e-05,
+    "lr_factor": 0.5,
+    "lr_patience": 3,
+    "min_lr": 1e-05,
+    "log_sigma_init": 0.0,
+    "device": "cpu",
+    "extra": {}
+   },
+   "seed": 0,
+   "seconds": 2.184361457824707
+  }
+ ],
+ "T1_orig": [
+  {
+   "val_r2": 0.0008194325887295184,
+   "is_mean_predictor": true,
+   "hit_max_epochs": false,
+   "early_stopped": true,
+   "epochs_run": 19,
+   "best_epoch": 13,
+   "best_val_loss": 1.0081980228424072,
+   "config": {
+    "hidden": [
+     256,
+     256,
+     256
+    ],
+    "activation": "silu",
+    "dropout": 0.0,
+    "lr": 0.002,
+    "weight_decay": 1e-05,
+    "batch_size": 256,
+    "max_epochs": 30,
+    "min_epochs": 1,
+    "patience": 5,
+    "min_delta": 1e-05,
+    "lr_factor": 0.5,
+    "lr_patience": 3,
+    "min_lr": 1e-05,
+    "log_sigma_init": 0.0,
+    "device": "cpu",
+    "extra": {}
+   },
+   "seed": 0,
+   "seconds": 1.1746118068695068
+  }
+ ],
+ "T1_rel": [
+  {
+   "val_r2": 0.0008194325887295184,
+   "is_mean_predictor": true,
+   "hit_max_epochs": false,
+   "early_stopped": true,
+   "epochs_run": 19,
+   "best_epoch": 13,
+   "best_val_loss": 1.0081980228424072,
+   "config": {
+    "hidden": [
+     256,
+     256,
+     256
+    ],
+    "activation": "silu",
+    "dropout": 0.0,
+    "lr": 0.002,
+    "weight_decay": 1e-05,
+    "batch_size": 256,
+    "max_epochs": 30,
+    "min_epochs": 1,
+    "patience": 5,
+    "min_delta": 1e-05,
+    "lr_factor": 0.5,
+    "lr_patience": 3,
+    "min_lr": 1e-05,
+    "log_sigma_init": 0.0,
+    "device": "cpu",
+    "extra": {}
+   },
+   "seed": 0,
+   "seconds": 1.1821870803833008
+  }
+ ],
+ "C_family_rel": [
+  {
+   "val_r2": -0.0025998142359366927,
+   "is_mean_predictor": true,
+   "hit_max_epochs": false,
+   "early_stopped": true,
+   "epochs_run": 10,
+   "best_epoch": 4,
+   "best_val_loss": 0.957794725894928,
+   "config": {
+    "hidden": [
+     256,
+     256,
+     256
+    ],
+    "activation": "silu",
+    "dropout": 0.0,
+    "lr": 0.002,
+    "weight_decay": 1e-05,
+    "batch_size": 256,
+    "max_epochs": 30,
+    "min_epochs": 1,
+    "patience": 5,
+    "min_delta": 1e-05,
+    "lr_factor": 0.5,
+    "lr_patience": 3,
+    "min_lr": 1e-05,
+    "log_sigma_init": 0.0,
+    "device": "cpu",
+    "extra": {}
+   },
+   "seed": 0,
+   "seconds": 0.6267757415771484
+  }
+ ]
+}

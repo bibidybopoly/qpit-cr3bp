@@ -64,6 +64,7 @@ import numpy as np
 # about the CONVENTION, not about holding a different number.  It used to
 # hold a truncated copy (0.012150585609624, 23 ULP low).
 from constants import MU_EARTH_MOON, LU_KM   # re-exported: see constants.py
+from constants import X_L1, X_L2
 
 STATE_NAMES = ('x', 'y', 'z', 'vx', 'vy', 'vz')
 
@@ -228,6 +229,40 @@ def build_features(states, jacobi, family_id, family_levels,
         scale_mask = np.array([True] * 7)
     assert_no_leakage(names)
     return X, names, scale_mask
+
+
+#: Which libration point each family label sits around.  Keyed by the
+#: dataset's `family` STRING column ('L1' / 'L2'), not by `family_id`, so the
+#: mapping cannot be silently permuted by an integer re-encoding.
+LIBRATION_X = {'L1': X_L1, 'L2': X_L2}
+
+
+def libration_relative_x(states, family):
+    """Copy of `states` with x replaced by x - x_L of the row's own family.
+
+    REVISION ROUND 1, R1-B (docs/R1_PREREG.md).  Trained on L1 only, the
+    Week 15 T1 model sees L2 states a median of 36 training standard
+    deviations away in x, and a SiLU network extrapolates roughly linearly
+    that far out.  Measuring x from each family's own libration point is the
+    reviewer's proposed fix (R6.4); it cuts the median offset to about 17.5
+    SD, so it is a test of the mechanism, not expected to be a cure.
+
+    Only column 0 changes.  The input is not modified.  An unknown family
+    label raises rather than passing through unshifted, because an unshifted
+    row would sit ~0.84-1.16 LU from every shifted one and look like data.
+    """
+    s = np.array(states, dtype=float, copy=True)
+    if s.ndim != 2 or s.shape[1] != 6:
+        raise ValueError(f"states must be (n, 6), got {s.shape}")
+    fam = np.asarray(family).astype(str).reshape(-1)
+    if fam.shape[0] != s.shape[0]:
+        raise ValueError("states and family must have equal length")
+    unknown = set(np.unique(fam)) - set(LIBRATION_X)
+    if unknown:
+        raise ValueError(f"family labels with no libration point: {unknown}")
+    for lab, xL in LIBRATION_X.items():
+        s[fam == lab, 0] -= xL
+    return s
 
 
 class Standardizer:

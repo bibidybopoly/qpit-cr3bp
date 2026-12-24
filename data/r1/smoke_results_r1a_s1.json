@@ -1,0 +1,17 @@
+{
+ "prereg": "docs/R1_PREREG.md S1",
+ "smoke": true,
+ "seeds_tried": 2,
+ "trained": 0,
+ "collapsed": 2,
+ "edges_m": {},
+ "mean_edge_m": null,
+ "edge_2x_m": 162.05075951241432,
+ "g_dec": NaN,
+ "pooled_sd": NaN,
+ "claim": "fewer than three trained fits: no claim beyond \"most 4x fits failed to train\"",
+ "posthoc_slope": -0.6460649252295118,
+ "posthoc_slope_se": 0.07735984339105524,
+ "n_fits_posthoc": 21,
+ "wall_minutes": 0.16749234199523927
+}

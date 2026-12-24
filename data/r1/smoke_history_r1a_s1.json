@@ -1,0 +1,70 @@
+{
+ "5": {
+  "val_r2": 0.0007495989058451391,
+  "is_mean_predictor": true,
+  "hit_max_epochs": false,
+  "early_stopped": true,
+  "epochs_run": 6,
+  "best_epoch": 0,
+  "best_val_loss": 1.0138726234436035,
+  "config": {
+   "hidden": [
+    256,
+    256,
+    256
+   ],
+   "activation": "silu",
+   "dropout": 0.0,
+   "lr": 0.002,
+   "weight_decay": 1e-05,
+   "batch_size": 256,
+   "max_epochs": 30,
+   "min_epochs": 1,
+   "patience": 5,
+   "min_delta": 1e-05,
+   "lr_factor": 0.5,
+   "lr_patience": 3,
+   "min_lr": 1e-05,
+   "log_sigma_init": 0.0,
+   "device": "cpu",
+   "extra": {}
+  },
+  "seed": 5,
+  "seconds": 3.9863579273223877,
+  "n_train": 59298
+ },
+ "6": {
+  "val_r2": 0.0014292631308052695,
+  "is_mean_predictor": true,
+  "hit_max_epochs": false,
+  "early_stopped": true,
+  "epochs_run": 15,
+  "best_epoch": 9,
+  "best_val_loss": 1.0131829977035522,
+  "config": {
+   "hidden": [
+    256,
+    256,
+    256
+   ],
+   "activation": "silu",
+   "dropout": 0.0,
+   "lr": 0.002,
+   "weight_decay": 1e-05,
+   "batch_size": 256,
+   "max_epochs": 30,
+   "min_epochs": 1,
+   "patience": 5,
+   "min_delta": 1e-05,
+   "lr_factor": 0.5,
+   "lr_patience": 3,
+   "min_lr": 1e-05,
+   "log_sigma_init": 0.0,
+   "device": "cpu",
+   "extra": {}
+  },
+  "seed": 6,
+  "seconds": 5.912671804428101,
+  "n_train": 59298
+ }
+}

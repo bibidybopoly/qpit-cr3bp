@@ -1,0 +1,38 @@
+{
+ "prereg": "docs/R1_PREREG.md R1-B",
+ "smoke": true,
+ "gate4": {
+  "archived_best_epoch": 1288,
+  "refit_best_epoch": 13,
+  "passed": false
+ },
+ "reference": "refit in this notebook",
+ "PR2_1": {
+  "verdict": "falsified",
+  "median_abs_err_orig": 1.4260076041395022,
+  "median_abs_err_rel": 1.618768564200243,
+  "ratio": 0.880921235855618
+ },
+ "PR2_2": {
+  "verdict": "falsified",
+  "rmse_ratio": 0.947034198802018,
+  "frac_off_3dec": 0.02600216684723727,
+  "rmse_T1_rel": [
+   1.8285305280215756
+  ],
+  "rmse_C_rel": [
+   1.9307967234283991
+  ]
+ },
+ "PR2_3": {
+  "verdict": "falsified",
+  "spearman_per_seed": [
+   0.32925819712046833,
+   -0.10316442593183298,
+   0.17956218112033698,
+   -0.020125928271111735,
+   0.1078651115771888
+  ]
+ },
+ "wall_minutes": 0.08837438027064005
+}

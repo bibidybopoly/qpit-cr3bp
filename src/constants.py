@@ -95,3 +95,21 @@ HALO29_PERIOD: float = 3.131511429611
 #: (C = 2U - v^2, with the mu(1-mu)/2 term OMITTED).  Including that term would
 #: give 3.072337.  `tests/test_features.py` pins the convention.
 HALO29_C: float = 3.060334
+
+
+# =========================================================================
+# Collinear libration points  (Revision Round 1, docs/R1_PREREG.md)
+# =========================================================================
+
+#: x-coordinates of L1 and L2 in the rotating frame, nondimensional, for
+#: MU_EARTH_MOON above.  Roots of dOmega/dx = 0 on the x-axis (y = z = 0),
+#: solved once with scipy.optimize.brentq (xtol 1e-16) and hardcoded, like
+#: HALO29_STATE, so nothing downstream depends on a root-finder's settings.
+#: `tests/test_features.py` re-solves the equation and pins both values.
+#:
+#: Used by `features.libration_relative_x`, which R1-B substitutes for the
+#: raw x coordinate to test whether the L1 -> L2 divergence is an
+#: extrapolation in x.  If MU_EARTH_MOON ever changes these must be
+#: re-derived; the test fails loudly if they are not.
+X_L1: float = 0.8369151257723572
+X_L2: float = 1.155682165444884

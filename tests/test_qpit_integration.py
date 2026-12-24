@@ -209,6 +209,152 @@ def test_newton_step_reduces_residual():
     assert after < before, f"residual grew: {before:.3e} -> {after:.3e}"
 
 
+
+# ---------------------------------------------------------------------------
+# src/basin.py -- Revision Round 1, R1-C (GMOS convergence vs distance)
+# ---------------------------------------------------------------------------
+
+import basin  # noqa: E402
+from constants import LU  # noqa: E402
+
+FAMILY_PATH = os.path.join(os.path.dirname(__file__), '..', 'data',
+                           'families', 'L2_E1.npz')
+
+
+def _rec(level, ok, d0):
+    return dict(level=level, success=ok, d0_km=d0)
+
+
+def test_basin_radius_is_the_unbroken_run_from_the_smallest_level():
+    rs = [_rec(0, True, 0.001), _rec(1, True, 0.003), _rec(2, False, 0.01),
+          _rec(3, True, 0.03)]                       # a later success does not count
+    assert basin.basin_radius(rs) == 0.003
+    assert basin.basin_radius(rs[::-1]) == 0.003     # order of arrival irrelevant
+    assert basin.basin_radius([_rec(0, False, 0.001), _rec(1, True, 0.003)]) == 0.0
+    assert basin.basin_radius([_rec(k, True, 10.0 ** k) for k in range(3)]) == 100.0
+    try:
+        basin.basin_radius([_rec(0, True, 1.0), _rec(0, True, 1.0)])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("duplicate levels must raise")
+
+
+def test_select_base_picks_the_nearest_amplitude_quantiles():
+    mem = [dict(amplitude=a) for a in [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0,
+                                       8.0, 9.0, 10.0, 11.0]]
+    assert basin.select_base(mem) == [2, 5, 8]
+    try:
+        basin.select_base([dict(amplitude=1.0), dict(amplitude=2.0)])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("repeated members must raise")
+
+
+def test_levels_and_constants_match_the_preregistration():
+    assert len(basin.LEVELS_KM) == 11
+    assert abs(basin.LEVELS_KM[0] - 1e-3) < 1e-15
+    assert abs(basin.LEVELS_KM[-1] - 100.0) < 1e-12
+    steps = np.diff(np.log10(basin.LEVELS_KM))
+    assert np.allclose(steps, 0.5, atol=1e-12)
+    assert basin.PRED_FRACS == (0.1, 0.5, 1.0)
+    assert basin.SUCCESS_KM == 0.010
+    assert basin.SOLVER == dict(tol=1e-10, itmax=20)
+    assert basin.KINDS == ('N', 'U', 'P', 'V')
+
+
+def test_direction_fields_on_a_real_family():
+    i = basin.select_base(basin.members_for(FAMILY_PATH))[1]
+    U0 = basin.members_for(FAMILY_PATH)[i]['U0']
+    rng = np.random.default_rng(9)
+    P = basin.direction_field('P', FAMILY_PATH, i, rng.normal(size=3))
+    V = basin.direction_field('V', FAMILY_PATH, i, rng.normal(size=3))
+    assert np.allclose(P[:, 3:], 0) and np.allclose(V[:, :3], 0)
+    assert np.allclose(P, P[0]) and np.allclose(V, V[0])     # same at every node
+    for kind, r in (('N', rng.normal(size=6)), ('T', rng.normal(size=6)),
+                    ('U', None), ('P', rng.normal(size=3))):
+        W = basin.direction_field(kind, FAMILY_PATH, i, r)
+        assert W.shape == U0.shape
+        assert np.allclose(np.linalg.norm(W, axis=1), 1.0, atol=1e-12)
+    # 'T' is normal to the flow as well as to both surface tangents
+    W = basin.direction_field('T', FAMILY_PATH, i, rng.normal(size=6))
+    F = np.array([qpit.vector_field(u, MU) for u in U0])
+    Fn = F / np.linalg.norm(F, axis=1)[:, None]
+    assert np.abs(np.sum(W * Fn, axis=1)).max() < 1e-12
+    try:
+        basin.direction_field('Q', FAMILY_PATH, i, None)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unknown kind must raise")
+
+
+def test_displaced_candidate_sits_at_the_requested_distance():
+    """Along an exact normal to the stored-slice surface, the labeller's
+    distance equals the displacement (first order; 1 km is well inside)."""
+    i = basin.select_base(basin.members_for(FAMILY_PATH))[1]
+    r = np.random.default_rng(10).normal(size=6)
+    U, T, rho = basin.candidate(dict(path=FAMILY_PATH, idx=i, kind='N',
+                                     d_km=1.0, r=r.tolist()))
+    med, mx = basin.family_distance_km(U, basin.members_for(FAMILY_PATH))
+    assert abs(med - 1.0) < 0.01, med
+
+
+def test_torus_slice_distance_separates_on_family_from_off_family():
+    """AMENDMENT A3.  A stored curve flowed along its own torus is labelled
+    tens of km from the stored surface but is ON the family: the slice test
+    must read ~0.  A converged torus of a DIFFERENT energy family must not."""
+    mem = basin.members_for(FAMILY_PATH)
+    m = mem[basin.select_base(mem)[1]]
+    Uf = np.array([qpit.propagate(u, 0.4, MU) for u in m['U0']])
+    assert basin.family_distance_km(Uf, mem)[0] > 1000.0
+    d, tau = basin.torus_slice_distance_km(Uf, m['T'], mem, MU)
+    assert d < 5e-5, d                                    # under 5 cm
+    assert abs(tau - (m['T'] - 0.4)) < 1e-6
+    # A slice just DOWNSTREAM of the stored one is recovered only by flowing
+    # almost a full period: the bracket around tau = 0 must wrap through T.
+    # n_refine=1 so the wrap, not a second-best bracket, has to find it.
+    Ud = np.array([qpit.propagate(u, 1e-4, MU) for u in m['U0']])
+    d, tau = basin.torus_slice_distance_km(Ud, m['T'], mem, MU, n_refine=1)
+    assert d < 5e-5, d
+    assert abs(tau - (m['T'] - 1e-4)) < 1e-6
+    other = basin.members_for(FAMILY_PATH.replace('L2_E1', 'L2_E0'))
+    o = other[basin.select_base(other)[1]]
+    d_off, _ = basin.torus_slice_distance_km(o['U0'], o['T'], mem, MU)
+    assert d_off > 1.0, d_off                             # over a km away
+
+
+
+def test_predictor_candidate_steps_exactly_ds_along_the_tangent():
+    mem = basin.members_for(FAMILY_PATH)
+    i = basin.select_base(mem)[0]
+    m = mem[i]
+    U, T, rho = basin.candidate(dict(path=FAMILY_PATH, idx=i, kind='pred',
+                                     f=0.1))
+    step = np.linalg.norm(qpit.pack_X(U, T, rho)
+                          - qpit.pack_X(m['U0'], m['T'], m['rho']))
+    ds = 0.1 * qpit.curve_amplitude(m['U0']) * np.sqrt(m['U0'].shape[0])
+    assert abs(step - ds) < 1e-12 * max(ds, 1.0), (step, ds)
+
+
+def test_run_trial_success_means_on_a_family_torus_not_on_the_stored_slice():
+    """AMENDMENT A3, end to end.  A 1 km normal displacement converges to a
+    DIFFERENT longitudinal slice of a family torus: the stored-slice distance
+    stays far above SUCCESS_KM while the torus-slice distance is ~0.  Scored
+    on the stored slice this trial would be a false failure."""
+    mem = basin.members_for(FAMILY_PATH)
+    i = basin.select_base(mem)[1]
+    rng = np.random.default_rng(1); rng.standard_normal(6)
+    rec = basin.run_trial(dict(path=FAMILY_PATH, idx=i, kind='N', d_km=1.0,
+                               r=rng.standard_normal(6).tolist(), level=6,
+                               key='test', tag='L2_E1'))
+    assert rec['converged'], rec['code']
+    assert rec['d1_km'] > basin.SUCCESS_KM
+    assert rec['d1_torus_km'] < basin.SUCCESS_KM
+    assert rec['success'] is True
+
+
 def main():
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

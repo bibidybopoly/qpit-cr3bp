@@ -8,7 +8,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 from metrics import (regression_metrics, accuracy_vs_threshold,
                      summarize_threshold_curve, accuracy_vs_error_tolerance,
                      factor_table, residual_bins, dead_zone, mcc, balanced_accuracy,
-                     format_table, FACTORS, retention, retention_difference)
+                     format_table, FACTORS, retention, retention_difference,
+                     edge_crossing)
 
 
 def _raises(exc, fn, *a, **kw):
@@ -422,6 +423,97 @@ def test_regression_metrics_rejects_shape_mismatch():
 def test_format_table_runs():
     assert 'bias' in format_table(residual_bins(np.linspace(0, 1, 50),
                                                 np.linspace(0, 1, 50), n_bins=3))
+
+
+
+# ---------------------------------------------------------------------------
+# edge_crossing -- Revision Round 1, R1-A's locked primary statistic
+# ---------------------------------------------------------------------------
+
+LO_R1 = float(np.log10(1.55e-4))
+
+
+def _plateau(c0, n=6000, seed=0):
+    """True y log-uniform over the dataset range; prediction flat at c0 below
+    it and exact above -- the idealised dead zone."""
+    y = np.random.default_rng(seed).uniform(LO_R1, 2.0, n)
+    return y, np.maximum(y, c0)
+
+
+def test_edge_crossing_finds_the_plateau_exit():
+    y, p = _plateau(-2.0)
+    r = edge_crossing(y, p, lo=LO_R1)
+    assert not r['void'] and not r['not_flat']
+    assert abs(r['c_log10_km'] - (-2.0)) < 1e-12
+    # the bin-mean prediction reaches c + 0.3 where y itself does
+    assert abs(r['edge_log10_km'] - (-1.7)) < 0.05, r['edge_log10_km']
+    assert abs(r['edge_m'] - 10 ** r['edge_log10_km'] * 1e3) < 1e-9
+
+
+def test_edge_crossing_tracks_the_plateau_level():
+    a = edge_crossing(*_plateau(-2.0), lo=LO_R1)['edge_log10_km']
+    b = edge_crossing(*_plateau(-1.0), lo=LO_R1)['edge_log10_km']
+    assert abs((b - a) - 1.0) < 0.05
+
+
+def test_edge_crossing_rise_sets_the_threshold():
+    y, p = _plateau(-2.0)
+    a = edge_crossing(y, p, lo=LO_R1, rise_dec=0.3)['edge_log10_km']
+    b = edge_crossing(y, p, lo=LO_R1, rise_dec=0.6)['edge_log10_km']
+    assert abs((b - a) - 0.3) < 0.05
+
+
+def test_edge_crossing_void_when_prediction_never_rises():
+    y = np.random.default_rng(1).uniform(LO_R1, 2.0, 3000)
+    r = edge_crossing(y, np.full_like(y, -2.0), lo=LO_R1)
+    assert r['void'] and np.isnan(r['edge_log10_km'])
+
+
+def test_edge_crossing_void_when_first_bin_already_above():
+    """No plateau to climb out of: the reference rows sit far below the first
+    bin's mean, so the very first bin already crosses."""
+    y = np.random.default_rng(2).uniform(LO_R1, 2.0, 4000)
+    p = np.where(y < -3.0, -10.0, 0.0)
+    p[(y >= LO_R1) & (y < LO_R1 + 0.2)] = 5.0
+    r = edge_crossing(y, p, lo=LO_R1)
+    assert r['void']
+
+
+def test_edge_crossing_flags_a_sloped_reference_region():
+    y = np.random.default_rng(3).uniform(LO_R1, 2.0, 6000)
+    r = edge_crossing(y, y.copy(), lo=LO_R1)          # no plateau at all
+    assert r['not_flat'] and r['flat_ptp'] > 0.3
+
+
+def test_edge_crossing_ignores_sparse_bins():
+    """A spike in a bin holding fewer than min_bin_n rows must not set the edge."""
+    y, p = _plateau(-2.0)
+    k = int((-2.5 - LO_R1) // 0.2)                  # the bin holding -2.5
+    a, b = LO_R1 + 0.2 * k, LO_R1 + 0.2 * (k + 1)
+    keep = ~((y >= a) & (y < b))                    # empty that bin exactly
+    y, p = y[keep], p[keep]
+    ys = np.full(5, 0.5 * (a + b)); ps = np.full(5, 3.0)   # 5 rows, far above c + 0.3
+    y2, p2 = np.concatenate([y, ys]), np.concatenate([p, ps])
+    r = edge_crossing(y2, p2, lo=LO_R1, min_bin_n=10)
+    assert abs(r['edge_log10_km'] - (-1.7)) < 0.05
+    r_all = edge_crossing(y2, p2, lo=LO_R1, min_bin_n=1)
+    assert r_all['edge_log10_km'] < -2.3
+
+
+def test_edge_crossing_respects_the_mask():
+    y, p = _plateau(-2.0)
+    p_bad = p.copy()
+    bad = np.zeros(y.size, bool); bad[::2] = True
+    p_bad[bad] = 4.0
+    r = edge_crossing(y, p_bad, lo=LO_R1, mask=~bad)
+    assert abs(r['edge_log10_km'] - (-1.7)) < 0.06
+
+
+def test_edge_crossing_rejects_bad_input():
+    _raises(ValueError, edge_crossing, np.zeros(5), np.zeros(6), lo=LO_R1)
+    y = np.linspace(-2.5, 2.0, 100)
+    _raises(ValueError, edge_crossing, y, y, lo=LO_R1)   # nothing below 1 m
+    _raises(TypeError, edge_crossing, y, y)              # lo is required
 
 
 if __name__ == '__main__':

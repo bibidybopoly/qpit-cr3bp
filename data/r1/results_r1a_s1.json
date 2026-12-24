@@ -1,0 +1,23 @@
+{
+ "prereg": "docs/R1_PREREG.md S1",
+ "smoke": false,
+ "seeds_tried": 6,
+ "trained": 5,
+ "collapsed": 1,
+ "edges_m": {
+  "5": 373.2308666201423,
+  "7": 218.64311417469935,
+  "8": 321.41287534508257,
+  "9": 319.62865750130453,
+  "10": 115.11778598119845
+ },
+ "mean_edge_m": 249.4094779627079,
+ "edge_2x_m": 162.05075951241432,
+ "g_dec": 0.18726188248839215,
+ "pooled_sd": 0.1573068219906737,
+ "claim": "the edge levels off between 2x and 4x",
+ "posthoc_slope": -0.4887679837357871,
+ "posthoc_slope_se": 0.07874031392241287,
+ "n_fits_posthoc": 26,
+ "wall_minutes": 68.94556157588958
+}

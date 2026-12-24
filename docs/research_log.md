@@ -1780,10 +1780,71 @@
   7.68 -> 4.22 between the two corrected runs. Orderings held across that move,
   magnitudes did not. Raising the budget again buys a stabler T5 magnitude and
   changes no ordering in the results -- do it deliberately or not at all
-- P15.2 now has support under every metric, and it is still a post-hoc
+- P15.2 now has support under every metric, and it is still a post-hoc 
   comparison standing in for a void pre-registered one. It must never be written
   as a confirmation
 
 **Next session:**
 
 - Writing
+
+
+## 2026-12-21
+
+**Worked on:**
+
+- Planning Revisions
+
+**Progress:**
+
+- JHSS responded to my Manuscript. They requested that I revies-and-resubmit. I chosen to revise the paper as an honest negative.
+- I planned on how to respond to every point the reviewer made.
+- Most of the response will be running short tests and prodding around existing data.
+- I do plan on running a GMOS convergence experiment to investage how states pushed off seeds perform.
+
+**Next session:**
+
+- Peforming GMOS convergence experiment.
+- Testing existing code and data.
+
+## 2026-12-22
+
+**Worked on:**
+
+- Testing existing code and data.
+
+**Progress:**
+
+- Gate 1 passed. Gate 1 was a check to make sure that the original random seed produces the same results that I measured. Now I can generate more data from these conditions knowing it will be comparable to my old data.
+- The prediction that amoung L2 test rows, larger distances from L1 produce largers errors, PR2.3, was falsified.
+- Three new notebooks to test existing date were coded and ran. They are nbr1a_density, nbr1b_t1_relative and nbr1c_gmos_basin.
+
+**Next session:**
+
+- Analyzing results of those three notebooks.
+
+## 2026-12-23
+
+**Worked on:**
+
+- Testing existing code and data.
+
+**Progress:**
+
+- All three notebooks ran great. 
+- All five gates passed. 
+- 9 verdicts were confirmed, one is still unresolved (PR1.2) and one was falsified (PR2.3).
+- R1-A as training data went from 0.25x to 2x the dead-zone edge shrank from 807m to 162m. The defutes the idea the "information limit".
+- S1 At 4x the average edge went to 249m, so the pre-set verdict is "levels off between 2x and 4x."
+- R1-B the networks are identical to Week 15. Their error fell but not nearly enough to make transfer not fail.
+- R1-C GMOS converges a median 3.2 km away, but on the unstable direction only 0.44 km. Realistic candidates sit about 1.3 m from the family. The triage cutoff was about 25 times too strict.
+- Planned how to change the manuscript and how to respond to the journal.
+
+**Stuck on / questions:**
+
+- Why do more fits collapse with more data?
+- Is the 150–250 m floor set by the network? No architecture or optimizer was varied, so we can't say.
+
+**Next session:**
+
+- Writing and editing manuscript and report back to JHSS.

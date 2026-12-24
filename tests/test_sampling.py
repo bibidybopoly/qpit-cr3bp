@@ -30,7 +30,7 @@ from torus_field import surface_distance                          # noqa: E402
 from sampling import (LU, FLOOR_KM, amplitude_to_cell, surface_point,  # noqa: E402
                       normal_directions, sample_offsets,
                       sample_on_surface, sample_bundle, group_ids,
-                      label_and_pack)
+                      label_and_pack, smooth_normal_field)
 import constants as C                            # noqa: E402
 
 HALO = dict(state0=list(C.HALO29_STATE), period=C.HALO29_PERIOD)
@@ -418,6 +418,81 @@ def test_label_and_pack_group_ids_match_a_direct_call():
                        np.concatenate([p['alpha'] for p in parts]),
                        np.concatenate([p['theta'] for p in parts]))
     assert np.array_equal(D['group_id'], expect)
+
+
+
+# ---------------------------------------------------------------------------
+# smooth_normal_field -- Revision Round 1, R1-C displacement fields
+# ---------------------------------------------------------------------------
+
+def _tangents(mem=None, gi=2):
+    mem = mem or family()
+    th = qpit.node_angles(mem[gi]['U0'].shape[0])
+    x0, t_th, t_al = surface_point(mem, gi, np.zeros_like(th), th)
+    return x0, t_th, t_al
+
+
+def test_smooth_normal_field_is_unit_and_normal_to_both_tangents():
+    _, t_th, t_al = _tangents()
+    V = smooth_normal_field(t_th, t_al, np.random.default_rng(5).normal(size=6))
+    assert np.allclose(np.linalg.norm(V, axis=1), 1.0, atol=1e-14)
+    for T in (t_th, t_al):
+        Tn = T / np.linalg.norm(T, axis=1)[:, None]
+        assert np.abs(np.sum(V * Tn, axis=1)).max() < 1e-12
+
+
+def test_smooth_normal_field_is_exact_where_sequential_removal_is_not():
+    """Non-orthogonal tangents: sequential removal leaves a component along
+    the first tangent; the QR projection does not."""
+    t1 = np.tile([1.0, 0, 0, 0, 0, 0], (3, 1))
+    t2 = np.tile([1.0, 1.0, 0, 0, 0, 0], (3, 1))
+    r = np.array([1.0, 2.0, 3.0, 0, 0, 0])
+    V = smooth_normal_field(t1, t2, r)
+    assert np.allclose(V, np.tile([0, 0, 1.0, 0, 0, 0], (3, 1)), atol=1e-14)
+
+
+def test_smooth_normal_field_is_smooth_around_the_curve():
+    """One vector projected onto a smoothly turning normal space: adjacent
+    nodes point almost the same way.  Per-node random draws would not."""
+    _, t_th, t_al = _tangents(family(N=61))
+    V = smooth_normal_field(t_th, t_al, np.random.default_rng(6).normal(size=6))
+    adj = np.sum(V * np.roll(V, 1, axis=0), axis=1)
+    assert adj.min() > 0.95, adj.min()
+
+
+def test_smooth_normal_field_extra_tangent_is_removed_too():
+    _, t_th, t_al = _tangents()
+    t3 = np.random.default_rng(7).normal(size=t_th.shape)
+    V = smooth_normal_field(t_th, t_al, np.random.default_rng(8).normal(size=6),
+                            t_extra=t3)
+    for T in (t_th, t_al, t3):
+        Tn = T / np.linalg.norm(T, axis=1)[:, None]
+        assert np.abs(np.sum(V * Tn, axis=1)).max() < 1e-12
+
+
+def test_smooth_normal_field_is_deterministic_in_r():
+    _, t_th, t_al = _tangents()
+    r = np.arange(1.0, 7.0)
+    assert np.array_equal(smooth_normal_field(t_th, t_al, r),
+                          smooth_normal_field(t_th, t_al, r))
+    assert np.allclose(smooth_normal_field(t_th, t_al, 3 * r),
+                       smooth_normal_field(t_th, t_al, r), atol=1e-14)
+
+
+def test_smooth_normal_field_rejects_degenerate_input():
+    t1 = np.tile([1.0, 0, 0, 0, 0, 0], (3, 1))
+    t2 = np.tile([0, 1.0, 0, 0, 0, 0], (3, 1))
+    cases = [(t1, t1, np.ones(6), None),                   # parallel tangents
+             (t1, t2, np.array([2.0, -1.0, 0, 0, 0, 0]), None),  # r in plane
+             (t1, t2, np.ones(5), None),                   # r wrong length
+             (t1, t2[:2], np.ones(6), None),               # shape mismatch
+             (t1, t2, np.ones(6), np.ones((2, 6)))]        # t_extra shape
+    for a, b, r, e in cases:
+        try:
+            smooth_normal_field(a, b, r, t_extra=e)
+        except ValueError:
+            continue
+        raise AssertionError("expected ValueError")
 
 
 if __name__ == '__main__':

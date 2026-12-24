@@ -97,6 +97,62 @@ def normal_directions(t_th, t_al, rng):
     return _normalise(V)
 
 
+
+def smooth_normal_field(t_th, t_al, r, t_extra=None):
+    """One fixed vector r projected onto every node's normal space.  (N, 6).
+
+    REVISION ROUND 1, R1-C (docs/R1_PREREG.md).  `normal_directions` draws an
+    independent random direction per state, which is right for the dataset's
+    scattered samples and wrong for displacing a whole GMOS curve: per-node
+    random directions make a jagged curve full of high wavenumbers that no
+    real candidate would have.  Projecting ONE vector onto a normal space that
+    turns smoothly with theta gives a displacement field as smooth as the
+    tangents themselves.
+
+    The projection is EXACT.  The tangents are orthonormalised per node (QR)
+    and every component along them removed, so each row is orthogonal to all
+    of them to rounding.  `normal_directions` removes two components
+    sequentially without orthonormalising, which is exact only when the
+    tangents happen to be orthogonal -- the source of the KNOWN_DEFECT pinned
+    in tests/test_sampling.py.  That function is left untouched because the
+    shipped dataset was built with it.
+
+    `t_extra` (N, 6), optional: a third direction to remove as well.  Passing
+    the flow direction f(u) makes the field normal to the TORI, not merely to
+    the surface of stored slices (amendment A4): the stored family surface is
+    one longitudinal slice per torus, so a direction normal to it can still
+    point along a torus.
+
+    Raises if the tangents are degenerate at some node, or if r lies in (or
+    within 1e-12 of) some node's tangent space, since that row has no normal
+    direction to give.
+    """
+    t1 = np.asarray(t_th, dtype=float)
+    t2 = np.asarray(t_al, dtype=float)
+    r = np.asarray(r, dtype=float).reshape(-1)
+    if t1.shape != t2.shape or t1.ndim != 2 or t1.shape[1] != 6:
+        raise ValueError(f"tangents must both be (N, 6), got {t1.shape}, {t2.shape}")
+    if r.shape != (6,):
+        raise ValueError(f"r must have 6 components, got {r.shape}")
+    cols = [t1, t2]
+    if t_extra is not None:
+        t3 = np.asarray(t_extra, dtype=float)
+        if t3.shape != t1.shape:
+            raise ValueError(f"t_extra must be {t1.shape}, got {t3.shape}")
+        cols.append(t3)
+    A = np.stack(cols, axis=2)                          # (N, 6, k)
+    Q, R = np.linalg.qr(A)                              # batched
+    diag = np.abs(np.diagonal(R, axis1=1, axis2=2))     # (N, k)
+    scale = np.linalg.norm(A, axis=1)                   # (N, k)
+    if np.any(diag < 1e-10 * np.maximum(scale, 1e-300)):
+        raise ValueError("tangents are degenerate (parallel) at some node")
+    V = np.broadcast_to(r, t1.shape) - np.einsum('nik,nk->ni', Q,
+                                                np.einsum('nik,i->nk', Q, r))
+    nrm = np.linalg.norm(V, axis=1)
+    if np.any(nrm < 1e-12 * max(np.linalg.norm(r), 1e-300)):
+        raise ValueError("r lies in the tangent space at some node")
+    return V / nrm[:, None]
+
 # =========================================================================
 # SECTION 2 -- SAMPLERS
 # =========================================================================
